@@ -10,7 +10,33 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css" />
 <script type="module" src="https://js.arcgis.com/5.2/"></script>
+<style id="fundraising-preview">
+  .preview-banner {
+    display: none;
+  }
 
+  .preview-mode .atlas-global-header .site-nav,
+  .preview-mode .atlas-global-header .menu-button,
+  .preview-mode #detailStoryBtn {
+    display: none !important;
+  }
+
+  .preview-mode .atlas-global-header .brand {
+    pointer-events: none;
+  }
+
+  .preview-mode .preview-banner {
+    display: block;
+    background: #f2eadc;
+    color: #073b5c;
+    padding: 8px 16px;
+    text-align: center;
+    font-family: Montserrat, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    border-bottom: 1px solid #d2a33b;
+  }
+</style>
 <style id="atlas-global-header-v23">
 /* V23: one identical global header on every Atlas page */
 .atlas-global-header{
@@ -93,7 +119,10 @@
   <button class="menu-button" aria-label="Open navigation" onclick="document.body.classList.toggle('nav-open')">☰</button>
   <nav class="site-nav"><a href="index.html">Atlas Hub</a><a href="tides.html">Tides of Change</a><a class="active" href="mapped.html">Mapped Memories</a><a href="index.html#voices">Waterfront Voices</a><a href="index.html#seafood">Local Seafood</a></nav>
 </header>
-
+<div class="preview-banner">
+  PUBLIC PREVIEW — PROJECT IN DEVELOPMENT
+  · Coming Spring 2027
+</div>
 <main class="memories-main">
   <section class="memories-toolbar">
     <div class="memories-title">
