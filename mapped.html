@@ -77,7 +77,12 @@
   .memory-overlap-nav button{width:40px;height:40px;flex-basis:40px}
 }
 </style>
-
+<script>
+  if (new URLSearchParams(window.location.search)
+      .get('preview') === 'true') {
+    document.documentElement.classList.add('preview-mode');
+  }
+</script>
 </head>
 <body class="memories-kiosk">
 <header class="site-header atlas-global-header">
