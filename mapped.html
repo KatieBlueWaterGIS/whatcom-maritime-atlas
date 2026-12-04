@@ -36,8 +36,39 @@
     font-weight: 600;
     border-bottom: 1px solid #d2a33b;
   }
+
+  .preview-donate {
+    display: none;
+  }
+
+  .preview-mode .preview-donate {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    background: #d2a33b;
+    color: #073b5c !important;
+    padding: 9px 16px;
+    border-radius: 6px;
+    font-family: Montserrat, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .preview-mode .preview-donate:hover {
+    background: #e5bd60;
+  }
+
+  @media (max-width: 780px) {
+    .preview-mode .preview-donate {
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+  }
 </style>
 <style id="atlas-global-header-v23">
+
 /* V23: one identical global header on every Atlas page */
 .atlas-global-header{
   height:58px!important;
@@ -118,8 +149,16 @@
   </a>
   <button class="menu-button" aria-label="Open navigation" onclick="document.body.classList.toggle('nav-open')">☰</button>
   <nav class="site-nav"><a href="index.html">Atlas Hub</a><a href="tides.html">Tides of Change</a><a class="active" href="mapped.html">Mapped Memories</a><a href="index.html#voices">Waterfront Voices</a><a href="index.html#seafood">Local Seafood</a></nav>
+
+  <a class="preview-donate"
+     href="https://whatcom-maritime-historical-society.square.site/#oZGiWE"
+     target="_blank"
+     rel="noopener noreferrer">
+    ♥ Donate
+  </a>
 </header>
 <div class="preview-banner">
+
   PUBLIC PREVIEW — PROJECT IN DEVELOPMENT
   · Coming Spring 2027
 </div>
