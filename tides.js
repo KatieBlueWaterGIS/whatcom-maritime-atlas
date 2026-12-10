@@ -87,7 +87,10 @@ function detectFieldMap(layer) {
   for (const [key, hints] of Object.entries(CONFIG.fieldHints)) {
     detected[key] = findField(fields, hints);
   }
-  detected.title = detected.title || layer.displayField || null;
+  const exact = (...names) => fields.find(f => names.includes(normalize(f.name)) || names.includes(normalize(f.alias)))?.name || null;
+  detected.title = exact("location_name", "locationname", "location", "site_name") || detected.title || layer.displayField || null;
+  detected.description = exact("description");
+  detected.subtitle = exact("subtitle");
   objectIdField = layer.objectIdField;
   return detected;
 }
@@ -128,10 +131,12 @@ function getTheme(graphic) {
   return plainText(value) || "Tides of Change";
 }
 
+function getStoryTitle(graphic) {
+  return plainText(graphic.attributes?.[fieldMap.description]) || getTitle(graphic);
+}
 function getDescription(graphic) {
   const attrs = graphic.attributes || {};
-  const value = fieldMap.description ? attrs[fieldMap.description] : "";
-  return plainText(value) || "Explore this place and its role in the changing Whatcom waterfront.";
+  return plainText(fieldMap.subtitle ? attrs[fieldMap.subtitle] : "");
 }
 
 function themeKey(value) {
@@ -220,26 +225,9 @@ function themeMarkerUrl(label) {
 
 async function applyTidesRenderer() {
   if (!storyLayer || !fieldMap.theme || storyLayer.geometryType !== 'point') return;
-  try {
-    const [UniqueValueRenderer, PictureMarkerSymbol] = await Promise.all([
-      $arcgis ? $arcgis.import('@arcgis/core/renderers/UniqueValueRenderer.js') : Promise.reject() ,
-      $arcgis ? $arcgis.import('@arcgis/core/symbols/PictureMarkerSymbol.js') : Promise.reject()
-    ]);
-    const values = [...new Map(allGraphics.map(g => [String(g.attributes?.[fieldMap.theme] ?? ''), getTheme(g)])).entries()].filter(([v]) => v);
-    storyLayer.renderer = new UniqueValueRenderer({
-      field: fieldMap.theme,
-      defaultSymbol: new PictureMarkerSymbol({url:themeMarkerUrl('other'),width:30,height:30}),
-      uniqueValueInfos: values.map(([value,label]) => ({value,label,symbol:new PictureMarkerSymbol({url:themeMarkerUrl(label),width:32,height:32})}))
-    });
-  } catch (e) {
-    // 4.x AMD build fallback below.
-    try {
-      require(['esri/renderers/UniqueValueRenderer','esri/symbols/PictureMarkerSymbol'], (UniqueValueRenderer, PictureMarkerSymbol) => {
-        const values = [...new Map(allGraphics.map(g => [String(g.attributes?.[fieldMap.theme] ?? ''), getTheme(g)])).entries()].filter(([v]) => v);
-        storyLayer.renderer = new UniqueValueRenderer({field:fieldMap.theme, defaultSymbol:new PictureMarkerSymbol({url:themeMarkerUrl('other'),width:'30px',height:'30px'}), uniqueValueInfos:values.map(([value,label])=>({value,label,symbol:new PictureMarkerSymbol({url:themeMarkerUrl(label),width:'32px',height:'32px'})}))});
-      });
-    } catch(err) { console.warn('Could not override Tides symbology; retaining Web Map renderer.', err); }
-  }
+  const [UniqueValueRenderer, PictureMarkerSymbol] = await new Promise((resolve,reject) => require(['esri/renderers/UniqueValueRenderer','esri/symbols/PictureMarkerSymbol'], (...modules)=>resolve(modules),reject));
+  const values = [...new Map(allGraphics.map(g => [String(g.attributes?.[fieldMap.theme] ?? ''), getTheme(g)])).entries()].filter(([v])=>v);
+  storyLayer.renderer = new UniqueValueRenderer({field:fieldMap.theme,defaultSymbol:new PictureMarkerSymbol({url:themeMarkerUrl('other'),width:'30px',height:'30px'}),uniqueValueInfos:values.map(([value,label])=>({value,label,symbol:new PictureMarkerSymbol({url:themeMarkerUrl(label),width:'32px',height:'32px'})}))});
 }
 function buildThemeFilters() {
   dom.themeFilter.querySelectorAll(".theme-chip:not([data-theme='all'])").forEach(el => el.remove());
@@ -306,10 +294,14 @@ function renderStories() {
     node.style.setProperty('--theme-color', themeColor(cardTheme));
     if (String(oid) === String(selectedObjectId)) node.classList.add("selected");
 
-    node.querySelector(".theme-pill").textContent = cardTheme;
+    node.querySelector(".theme-pill").textContent = `${cardTheme} · ${getTitle(graphic)}`;
     node.querySelector(".story-number").textContent = String(index + 1).padStart(2, "0");
-    node.querySelector("h4").textContent = getTitle(graphic);
-    node.querySelector(".story-description").textContent = getDescription(graphic);
+    node.querySelector("h4").textContent = getStoryTitle(graphic);
+    const subtitle = node.querySelector(".story-description");
+    subtitle.textContent = getDescription(graphic);
+    subtitle.hidden = !subtitle.textContent;
+    Object.assign(subtitle.style, {whiteSpace:"normal", overflow:"visible", display:subtitle.hidden ? "none" : "block", webkitLineClamp:"unset"});
+    for (const el of [node.querySelector("h4"), node.querySelector(".theme-pill")]) Object.assign(el.style,{whiteSpace:"normal",overflow:"visible",overflowWrap:"anywhere"});
     applyStoryCardImage(node, graphic);
 
     const storyUrl = extractStoryUrl(graphic.attributes || {});
@@ -331,7 +323,7 @@ function renderStories() {
 function openStoryViewer(graphic) {
   const url = extractStoryUrl(graphic.attributes || {});
   if (!url || !dom.storyViewer || !dom.storyFrame) return;
-  dom.storyViewerTitle.textContent = getTitle(graphic);
+  dom.storyViewerTitle.textContent = getStoryTitle(graphic);
   dom.storyExternalLink.href = url;
   dom.storyFrameLoading?.classList.remove("hidden");
   dom.storyFrame.src = url;
@@ -393,7 +385,7 @@ async function applyTheme(theme) {
       if (field && field.type === "string" && values.length) {
         const escaped = values.map(v => `'${String(v).replace(/'/g, "''")}'`).join(",");
         storyLayer.definitionExpression = `${fieldMap.theme} IN (${escaped})`;
-      } else storyLayer.definitionExpression = null;
+      } else storyLayer.definitionExpression = graphics.length ? `${objectIdField} IN (${graphics.map(g=>Number(g.attributes[objectIdField])).filter(Number.isFinite).join(",")})` : "1=0";
     }
   }
 
@@ -431,21 +423,18 @@ async function initArcGIS() {
 
       await webMap.loadAll();
 
-      // Reuse the layer already in the Web Map when possible, preserving its renderer/popups.
-      storyLayer = webMap.allLayers.find(layer => {
+      // Suppress original operational story layers and render one dedicated live layer.
+      const serviceRoot = CONFIG.pointLayerUrl.replace(/\/\d+\/?$/, "").toLowerCase();
+      for (const layer of webMap.allLayers.toArray()) {
         const url = String(layer.url || "").replace(/\/$/, "").toLowerCase();
-        return url === CONFIG.pointLayerUrl.toLowerCase();
-      });
-
-      // Otherwise add the live public FeatureLayer directly.
-      if (!storyLayer) {
-        storyLayer = new FeatureLayer({
-          url: CONFIG.pointLayerUrl,
-          outFields: ["*"],
-          popupEnabled: false
-        });
-        webMap.add(storyLayer);
+        if (url === serviceRoot || url.startsWith(serviceRoot + "/")) {
+          layer.visible = false;
+          if ("labelsVisible" in layer) layer.labelsVisible = false;
+          if ("popupEnabled" in layer) layer.popupEnabled = false;
+        }
       }
+      storyLayer = new FeatureLayer({url:CONFIG.pointLayerUrl,outFields:["*"],popupEnabled:false,labelsVisible:false,visible:false});
+      webMap.add(storyLayer);
 
       await storyLayer.load();
       fieldMap = detectFieldMap(storyLayer);
@@ -459,6 +448,7 @@ async function initArcGIS() {
       });
       allGraphics = result.features || [];
       await applyTidesRenderer();
+      storyLayer.visible = true;
       storyLayerView = await mapView.whenLayerView(storyLayer);
 
       buildThemeFilters();
@@ -499,7 +489,6 @@ dom.themeFilter.addEventListener("click", event => {
 
 dom.resetViewButton.addEventListener("click", () => {
   if (mapView && initialExtent) mapView.goTo(initialExtent, { duration:650 });
-  applyTheme("all");
 });
 
 if (dom.showAllButton) dom.showAllButton.addEventListener("click", () => {
