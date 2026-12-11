@@ -89,7 +89,8 @@ function detectFieldMap(layer) {
   }
   const exact = (...names) => fields.find(f => names.includes(normalize(f.name)) || names.includes(normalize(f.alias)))?.name || null;
   detected.title = exact("location_name", "locationname", "location", "site_name") || detected.title || layer.displayField || null;
-  detected.description = exact("description");
+  // Story title is separate from the geographic location; support renamed field/alias.
+  detected.description = exact("title") || exact("description");
   detected.subtitle = exact("subtitle");
   objectIdField = layer.objectIdField;
   return detected;
