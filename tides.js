@@ -32,6 +32,8 @@ let storyLayerView;
 let allGraphics = [];
 let activeTheme = "all";
 let selectedObjectId = null;
+let highlightHandle = null;
+let selectionEpoch = 0;
 let fieldMap = {};
 let objectIdField = null;
 let initialExtent = null;
@@ -206,13 +208,12 @@ function iconSvg(type, circle = false) {
       <path d="M34 17 47 37H34z" fill="${stroke}"/>
       <path ${common} d="M12 42h40l-5 8H19zM15 54c6 3 12 3 17 0 6 3 12 3 17 0"/>`;
   }
-  // Environmental — unmistakable ORCA: tall dorsal fin + white eye/saddle patches.
+  // Environmental — simplified approved orca badge artwork, using the shared circle.
   else if(type === 'orca') {
-    art = `<path d="M8 35c8-10 19-15 31-13 6 1 11 4 15 8l6-5-3 10 3 8-8-4c-6 8-15 11-25 9-9-2-15-7-19-13z" fill="${stroke}"/>
-      <path d="M31 23c1-8 5-13 12-16-1 8-5 13-10 17z" fill="${stroke}"/>
-      <path d="M19 35c4-6 9-8 15-5-3 6-8 9-15 5z" fill="currentColor" opacity="0"/>
-      <path d="M20 34c4-5 9-6 13-3-2 5-7 7-13 3z" fill="#012840" opacity="${circle ? 1 : 0}"/>
-      <path d="M39 28c3-2 7-1 9 2-3 3-7 3-9-2z" fill="#012840" opacity="${circle ? 1 : 0}"/>`;
+    art = `<path fill="${stroke}" d="M12 43C13 32 22 24 30 20C33 17 31 12 28 8C35 8 39 12 42 19C52 21 59 27 59 34C59 38 55 36 51 34C47 32 43 34 40 37C37 44 31 49 28 48C26 47 29 41 32 38C25 38 23 33 19 35C15 37 13 42 12 45C17 46 20 51 19 55C15 51 10 51 8 48C5 50 2 50 1 51C1 46 6 43 12 43Z"/>
+      <path fill="#012840" d="M44 27C47 24 52 26 53 29C50 31 45 31 43 29Z"/>
+      <path fill="#012840" d="M15 42C20 34 24 35 31 38C25 39 20 40 15 42Z"/>
+      <path fill="${stroke}" d="M42 38C48 34 53 39 58 37C55 42 47 42 42 41Z"/>`;
   }
   else art = `<path ${common} d="M32 11v42M11 32h42M18 18l28 28M46 18 18 46"/>`;
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${art}</svg>`;
@@ -279,7 +280,7 @@ async function applyStoryCardImage(node, graphic) {
 function renderStories() {
   const graphics = sortGraphics(filteredGraphics());
   dom.storyList.innerHTML = "";
-  dom.resultCount.textContent = `${graphics.length} ${graphics.length === 1 ? "story" : "stories"}`;
+  dom.resultCount.textContent = `${graphics.length} ${graphics.length === 1 ? "story" : "stories"} to explore`;
 
   if (!graphics.length) {
     dom.storyList.innerHTML = `<div style="padding:28px;color:#627077;line-height:1.6">No stories are currently assigned to this theme.</div>`;
@@ -310,7 +311,7 @@ function renderStories() {
     if (storyUrl) {
       mainButton.addEventListener("click", async () => {
         await selectGraphic(graphic, true);
-        openStoryViewer(graphic);
+        if (String(selectedObjectId) === String(oid)) openStoryViewer(graphic);
       });
     } else {
       const label = node.querySelector(".inline-open-label");
@@ -325,6 +326,14 @@ function openStoryViewer(graphic) {
   const url = extractStoryUrl(graphic.attributes || {});
   if (!url || !dom.storyViewer || !dom.storyFrame) return;
   dom.storyViewerTitle.textContent = getStoryTitle(graphic);
+  const theme = getTheme(graphic);
+  const themeLabel = document.getElementById("storyViewerTheme");
+  const themeIcon = document.getElementById("storyViewerThemeIcon");
+  if (themeLabel) themeLabel.textContent = theme;
+  if (themeIcon) {
+    themeIcon.innerHTML = themeIconMarkup(theme);
+    themeIcon.style.backgroundColor = themeColor(theme);
+  }
   dom.storyExternalLink.href = url;
   dom.storyFrameLoading?.classList.remove("hidden");
   dom.storyFrame.src = url;
@@ -333,7 +342,16 @@ function openStoryViewer(graphic) {
   document.body.classList.add("story-open");
 }
 
+function clearSelection() {
+  selectionEpoch++;
+  highlightHandle?.remove();
+  highlightHandle = null;
+  selectedObjectId = null;
+  dom.storyList.querySelectorAll(".selected").forEach(card => card.classList.remove("selected"));
+}
+
 function closeStoryViewer() {
+  clearSelection();
   if (!dom.storyViewer) return;
   dom.storyViewer.classList.remove("open");
   dom.storyViewer.setAttribute("aria-hidden", "true");
@@ -343,6 +361,8 @@ function closeStoryViewer() {
 }
 
 async function selectGraphic(graphic, navigate = true) {
+  clearSelection();
+  const epoch = selectionEpoch;
   selectedObjectId = graphic.attributes?.[objectIdField];
   renderStories();
 
@@ -352,12 +372,8 @@ async function selectGraphic(graphic, navigate = true) {
     if (navigate && graphic.geometry) {
       await mapView.goTo({ target: graphic.geometry, zoom: Math.max(mapView.zoom || 13, 15) }, { duration: 650 });
     }
-    if (storyLayerView && selectedObjectId != null) {
-      storyLayerView.highlight([selectedObjectId]);
-      setTimeout(() => {
-        // Highlight is intentionally brief; selected card remains persistent.
-        // A persistent handle can be added later if desired.
-      }, 1200);
+    if (epoch === selectionEpoch && storyLayerView && selectedObjectId != null) {
+      highlightHandle = storyLayerView.highlight([selectedObjectId]);
     }
   } catch (e) {
     console.warn("Unable to navigate to selected feature", e);
@@ -366,7 +382,7 @@ async function selectGraphic(graphic, navigate = true) {
 
 async function applyTheme(theme) {
   activeTheme = theme;
-  selectedObjectId = null;
+  clearSelection();
   document.querySelectorAll(".theme-chip").forEach(btn => btn.classList.toggle("active", btn.dataset.theme === theme));
 
   const graphics = filteredGraphics();
@@ -375,7 +391,7 @@ async function applyTheme(theme) {
   const selectedButton = document.querySelector(`.theme-chip[data-theme="${CSS.escape(theme)}"]`);
   const label = selectedButton?.querySelector("strong")?.textContent || "All";
   dom.panelTitle.textContent = theme === "all" ? "Explore the waterfront" : label;
-  dom.panelSubtitle.textContent = theme === "all" ? "Select a point on the map or browse the stories below." : `Explore the places connected to ${label}.`;
+  dom.panelSubtitle.textContent = "Select a story to discover the history behind each place.";
 
   // Use the layer definition expression so the map itself deterministically hides other themes.
   if (storyLayer && fieldMap.theme) {
@@ -455,9 +471,8 @@ async function initArcGIS() {
       buildThemeFilters();
       renderStories();
 
-      dom.mapStatus.textContent = `Live ArcGIS connection · ${allGraphics.length} Tides of Change locations loaded`;
-      dom.mapStatus.classList.add("success");
-      setTimeout(() => dom.mapStatus.style.opacity = ".72", 3500);
+      console.info(`Loaded ${allGraphics.length} Tides of Change locations`);
+      dom.mapStatus.hidden = true;
 
       mapView.on("click", async event => {
         const response = await mapView.hitTest(event, { include: storyLayer });
@@ -468,16 +483,17 @@ async function initArcGIS() {
           await selectGraphic(fullGraphic, false);
           const card = dom.storyList.querySelector(`[data-oid="${CSS.escape(String(oid))}"]`);
           card?.scrollIntoView({ behavior:"smooth", block:"nearest" });
-          if (extractStoryUrl(fullGraphic.attributes || {})) openStoryViewer(fullGraphic);
+          if (String(selectedObjectId) === String(oid) && extractStoryUrl(fullGraphic.attributes || {})) openStoryViewer(fullGraphic);
         }
       });
 
       console.info("Detected Tides of Change fields:", fieldMap);
     } catch (error) {
       console.error(error);
-      dom.mapStatus.textContent = "The prototype shell loaded, but the live ArcGIS content could not be reached. Open this page with an internet connection; if the issue persists, check that the Web Map and point layer are shared publicly.";
+      dom.mapStatus.hidden = false;
+      dom.mapStatus.textContent = "Stories could not load. Check your connection and refresh the page.";
       dom.mapStatus.classList.add("error");
-      dom.resultCount.textContent = "ArcGIS connection unavailable";
+      dom.resultCount.hidden = true;
       dom.storyList.innerHTML = `<div style="padding:28px;color:#627077;line-height:1.65"><strong style="color:#0c2d3d">Custom Atlas shell is running.</strong><br><br>The live Web Map and point layer are loaded at runtime from ArcGIS Online. This workspace cannot test those endpoints directly, so the first browser test will also confirm the live schema mapping.</div>`;
     }
   });
@@ -489,6 +505,7 @@ dom.themeFilter.addEventListener("click", event => {
 });
 
 dom.resetViewButton.addEventListener("click", () => {
+  clearSelection();
   if (mapView && initialExtent) mapView.goTo(initialExtent, { duration:650 });
 });
 
