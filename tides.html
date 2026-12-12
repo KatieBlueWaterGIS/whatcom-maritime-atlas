@@ -91,6 +91,31 @@ body.tides-kiosk .kiosk-story-list .story-card.selected{box-shadow:0 0 0 2px col
 }
 </style>
 
+<style id="tides-release-24">
+.theme-filter-group{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.theme-filter-label{color:#0B5F68;font-size:10px;font-weight:800;letter-spacing:.12em;line-height:1.2}
+.theme-filter-group .kiosk-filter{flex:auto;min-width:0;padding:3px 3px 4px}
+.kiosk-map-shell .map-story-count{position:absolute;left:12px;bottom:27px;z-index:4;padding:9px 13px;background:#fffaf1;color:#012840;border:1px solid #d6cbb7;border-radius:7px;box-shadow:0 3px 12px #073b5c20;font-size:15px;line-height:1.15;pointer-events:none}
+.kiosk-map-shell .map-status{bottom:27px;max-width:80%}
+.map-status[hidden],.map-story-count[hidden]{display:none!important}
+.story-viewer-heading{display:flex;align-items:center;gap:9px}
+.viewer-heading-copy{min-width:0;flex:1}
+.viewer-theme-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:50%;border:1px solid #ffffff80;color:#fff}
+.viewer-theme-icon svg{width:28px;height:28px;display:block}
+@media(max-width:780px){
+  .theme-filter-group .kiosk-filter{padding-bottom:2px}
+  .theme-filter-label{font-size:9px}
+  .kiosk-story-head .eyebrow,.kiosk-story-head>p:last-child{display:block}
+  .kiosk-story-head .eyebrow{font-size:9px}
+  .kiosk-story-head>p:last-child{font-size:10px;line-height:1.3}
+  .kiosk-map-shell .map-story-count{left:8px;bottom:26px;font-size:13px;padding:7px 9px}
+  .viewer-theme-icon{width:29px;height:29px;flex-basis:29px}
+  .viewer-theme-icon svg{width:22px;height:22px}
+  .story-viewer-heading{gap:5px}
+  .story-viewer-heading strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+}
+@media(max-width:360px){.viewer-theme-icon{display:none}}
+</style>
 </head>
 <body class="tides-page tides-kiosk">
 <header class="site-header atlas-global-header">
@@ -104,23 +129,23 @@ body.tides-kiosk .kiosk-story-list .story-card.selected{box-shadow:0 0 0 2px col
 
 <main class="tides-kiosk-main">
   <section class="kiosk-toolbar" aria-label="Tides of Change controls">
-    <div class="kiosk-title"><img src="icon-tides.png" alt=""><div><strong>Tides of Change</strong><small>Tap a theme, map point, or story card</small></div></div>
-    <div class="theme-filter kiosk-filter" id="themeFilter">
+    <div class="kiosk-title"><img src="icon-tides.png" alt=""><div><strong>Tides of Change</strong><small>Select a theme, tap a map point, or browse Stories by Location.</small></div></div>
+    <div class="theme-filter-group"><span class="theme-filter-label" id="themeFilterLabel">FILTER BY THEME</span><div class="theme-filter kiosk-filter" id="themeFilter" role="group" aria-labelledby="themeFilterLabel">
       <button class="theme-chip active" data-theme="all" type="button"><span class="theme-symbol all-symbol">✥</span><span><strong>All Stories</strong></span></button>
-    </div>
+    </div></div>
   </section>
 
   <section class="tides-kiosk-explorer" id="atlasExplorer">
     <div class="map-shell kiosk-map-shell">
       <div id="viewDiv" aria-label="Interactive Tides of Change story map"></div>
-      <div class="map-status" id="mapStatus">Connecting to ArcGIS Online…</div>
+      <div class="map-status" id="mapStatus" hidden role="alert"></div>
+      <strong class="map-story-count" id="resultCount" aria-live="polite">Loading stories…</strong>
       <button class="map-reset-button" id="resetViewButton" type="button">Reset map</button>
     </div>
     <aside class="story-panel kiosk-story-panel">
       <div class="story-panel-head kiosk-story-head">
-        <div><p class="eyebrow">PLACE-BASED CHAPTERS</p><h2 id="panelTitle">Explore the waterfront</h2></div>
-        <strong id="resultCount">Loading…</strong>
-        <p id="panelSubtitle">Tap a story to open it here.</p>
+        <div><p class="eyebrow">STORIES BY LOCATION</p><h2 id="panelTitle">Explore the waterfront</h2></div>
+        <p id="panelSubtitle">Select a story to discover the history behind each place.</p>
       </div>
       <div class="story-list kiosk-story-list" id="storyList"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
     </aside>
@@ -132,7 +157,7 @@ body.tides-kiosk .kiosk-story-list .story-card.selected{box-shadow:0 0 0 2px col
   <section class="story-viewer-panel" role="dialog" aria-modal="true" aria-labelledby="storyViewerTitle">
     <div class="story-viewer-bar">
       <button class="story-back-button" id="storyBackButton" type="button">← Back to map</button>
-      <div class="story-viewer-heading"><span class="eyebrow">TIDES OF CHANGE</span><strong id="storyViewerTitle">Story</strong></div>
+      <div class="story-viewer-heading"><span class="viewer-theme-icon" id="storyViewerThemeIcon" aria-hidden="true"></span><div class="viewer-heading-copy"><span class="eyebrow" id="storyViewerTheme">TIDES OF CHANGE</span><strong id="storyViewerTitle">Story</strong></div></div>
       <a class="story-external-link" id="storyExternalLink" target="_blank" rel="noopener">Open full screen ↗</a>
     </div>
     <div class="story-frame-wrap">
@@ -143,6 +168,6 @@ body.tides-kiosk .kiosk-story-list .story-card.selected{box-shadow:0 0 0 2px col
 </div>
 
 <template id="storyCardTemplate"><article class="story-card"><button class="story-card-main" type="button"><div class="story-thumb" aria-hidden="true"></div><div class="story-card-copy"><div class="story-meta"><span class="theme-pill"></span><span class="story-number"></span></div><h4></h4><p class="story-description"></p><span class="inline-open-label">Open story →</span></div></button></article></template>
-<script src="tides.js?v=21"></script>
+<script src="tides.js?v=24"></script>
 </body>
 </html>
